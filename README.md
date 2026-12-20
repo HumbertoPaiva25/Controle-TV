@@ -33,11 +33,23 @@ Testado no código para a LG 43UR7800PSA (webOS 25). Funciona com TVs LG webOS e
 
 Com Apple ID gratuita, o app vale 7 dias. Depois, repita o passo 8 para renovar.
 
-## Instalar sem Mac
+## Instalar sem Mac (PC Windows, grátis)
 
-1. Suba esta pasta para um repositório no GitHub. A ação `.github/workflows/build.yml` compila o app num Mac da nuvem e gera `ControleTV-unsigned.ipa`.
-2. Opção A, grátis: instale o arquivo `.ipa` com o **Sideloadly** num PC com Windows, usando sua Apple ID. Vale 7 dias.
-3. Opção B, paga: com a conta Apple Developer (US$ 99/ano), publique no TestFlight e instale pelo app TestFlight. Vale 90 dias por versão.
+O GitHub compila o app sozinho a cada mudança e publica o arquivo
+`ControleTV-unsigned.ipa` na página **Releases** do repositório (versão "ultima-versao").
+
+1. No PC, baixe o `ControleTV-unsigned.ipa` na página Releases do repositório.
+2. Instale o **iTunes** e o **iCloud** baixados do site da Apple (apple.com), não da Microsoft Store.
+3. Baixe e instale o **Sideloadly** em sideloadly.io.
+4. Ligue o iPhone no PC pelo cabo. No iPhone, toque em **Confiar** neste computador.
+5. Abra o Sideloadly. Arraste o arquivo `.ipa` para a janela.
+6. Em "Apple account", digite sua Apple ID e clique em **Start**. Digite a senha e o código, se pedir.
+7. No iPhone, ative Ajustes > Privacidade e Segurança > **Modo de Desenvolvedor** (o iPhone reinicia).
+8. No iPhone, abra Ajustes > Geral > **VPN e Gerenciamento de Dispositivos**, toque na sua Apple ID e em **Confiar**.
+
+Com Apple ID gratuita, o app vale 7 dias. Para renovar, repita os passos 4 a 6. Seus dados no app continuam.
+
+Opção paga: com a conta Apple Developer (US$ 99/ano), o app pode ir para o TestFlight e valer 90 dias.
 
 ## Primeiro uso
 
@@ -54,7 +66,7 @@ Se a TV não aceitar a conexão, confira na TV: Configurações > Geral > Dispos
 
 - Ligar a TV pelo app não está incluído. O iOS exige uma permissão especial da Apple
   para enviar o sinal de "acordar" (Wake-on-LAN). Desligar funciona.
-- O app ainda não foi compilado num Mac. Se o Xcode mostrar algum erro, me mande o texto.
+- O app foi compilado com sucesso no Xcode 16.4 (iOS 18.5 SDK), mas ainda não foi testado numa TV de verdade.
 
 ## Estrutura
 
