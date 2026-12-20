@@ -1,0 +1,29 @@
+name: Build iOS (sem assinatura)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar
+        run: |
+          xcodebuild -project ControleTV.xcodeproj -target ControleTV \
+            -sdk iphoneos -configuration Release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Gerar IPA sem assinatura
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/ControleTV.app Payload/
+          zip -qr ControleTV-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ControleTV-unsigned-ipa
+          path: ControleTV-unsigned.ipa
