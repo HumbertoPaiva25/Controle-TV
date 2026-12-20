@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -27,3 +30,13 @@ jobs:
         with:
           name: ControleTV-unsigned-ipa
           path: ControleTV-unsigned.ipa
+
+      - name: Publicar na página de Releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ultima-versao --yes --cleanup-tag || true
+          gh release create ultima-versao ControleTV-unsigned.ipa \
+            --title "Controle TV (última versão)" \
+            --notes "Arquivo .ipa sem assinatura. Instale no iPhone com o Sideloadly (veja o README)."
