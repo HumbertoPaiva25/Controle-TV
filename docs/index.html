@@ -333,7 +333,7 @@ function handle(data){
       setConnected(true); hideStatus(); afterConnect();
     } else if (msg.type === 'error') {
       store.del('clientKey:' + ip);
-      showStatus('', 'A TV recusou', 'Toque em tentar de novo e aceite o pedido na tela da TV.', [['Tentar de novo', connect]]);
+      showStatus('', 'A TV recusou', 'Toque em tentar de novo e aceite o pedido na tela da TV. Detalhes: ' + (msg.error || '?') + ' | ' + diag.slice(-6).join(' | '), [['Tentar de novo', connect]]);
     }
     return;
   }
