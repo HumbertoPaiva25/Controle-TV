@@ -1,7 +1,6 @@
 {
   "name": "Controle TV",
   "short_name": "Controle TV",
-  "start_url": "./",
   "display": "standalone",
   "background_color": "#0d0f17",
   "theme_color": "#0d0f17",
