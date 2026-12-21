@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Controle TV</title>
+<meta name="description" content="Controle remoto para TV LG webOS no navegador do celular.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Controle TV">
+<meta name="theme-color" content="#0d0f17">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#0d0f17;--s1:#1e2029;--s2:#2e303d;--ink:#f4f6fb;--mut:#9aa0b4;--ac:#299eff;--ac2:#1261d9;--red:#ff5050;--ok:#34d27b;--warn:#ffae3d}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:inherit;font-size:17px}
+#app{max-width:460px;margin:0 auto;min-height:100%;padding:calc(env(safe-area-inset-top) + 10px) 20px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.c{width:56px;height:56px;border-radius:50%;background:var(--s1);display:grid;place-items:center;flex:none;transition:transform .1s,opacity .1s}
+.c.sm{width:48px;height:48px}
+.c svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c.sm svg{width:21px;height:21px}
+.pressed{transform:scale(.92);opacity:.7}
+.power{color:var(--red)}
+#tvname{display:flex;align-items:center;gap:8px;background:var(--s1);border-radius:99px;padding:9px 16px;font-weight:600;max-width:60%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+#dot.on{background:var(--ok)}
+.seg{display:flex;align-self:center;background:var(--s1);border-radius:10px;padding:3px}
+.seg button{padding:6px 18px;border-radius:8px;font-size:14px;color:var(--mut)}
+.seg button.on{background:var(--s2);color:var(--ink)}
+#pad{position:relative;width:min(240px,64vw);aspect-ratio:1;align-self:center;border-radius:50%;background:linear-gradient(var(--ac),var(--ac2));box-shadow:0 0 36px rgba(41,158,255,.35)}
+#pad .a{position:absolute;width:64px;height:64px;display:grid;place-items:center}
+#pad .a svg{width:28px;height:28px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#pad .u{top:2%;left:50%;margin-left:-32px}#pad .d{bottom:2%;left:50%;margin-left:-32px}
+#pad .l{left:2%;top:50%;margin-top:-32px}#pad .r{right:2%;top:50%;margin-top:-32px}
+#pad .ok{position:absolute;inset:31%;border-radius:50%;background:rgba(13,15,23,.35);font-weight:700;font-size:22px}
+#touch{height:min(240px,64vw);border-radius:28px;background:var(--s1);border:1px solid rgba(41,158,255,.45);display:grid;place-items:center;text-align:center;color:var(--mut);font-size:14px;touch-action:none}
+#touchwrap{display:flex;flex-direction:column;gap:10px}
+.rock{width:70px;height:140px;border-radius:35px;background:var(--s1);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 0;flex:none}
+.rock button{width:70px;height:52px;display:grid;place-items:center;font-size:26px;font-weight:600}
+.rock span{font-size:12px;font-weight:700;color:var(--mut)}
+.mid{display:flex;flex-direction:column;gap:14px}
+.bar{display:grid;grid-template-columns:repeat(4,1fr);background:var(--s1);border-radius:22px;padding:8px 0}
+.bar button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;padding:6px 0}
+.bar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dim{opacity:.4;pointer-events:none}
+/* camadas */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.sheet.open{display:flex}
+.panel{width:100%;max-width:460px;max-height:86vh;overflow:auto;background:#161822;border-radius:22px 22px 0 0;padding:18px 20px calc(env(safe-area-inset-bottom) + 20px)}
+.panel h2{font-size:18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.panel h2 button{color:var(--ac);font-size:16px;font-weight:600}
+.panel p{color:var(--mut);font-size:14px;margin:8px 0}
+.field{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--s2);background:var(--s1);color:var(--ink);-webkit-user-select:text;user-select:text}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;background:var(--ac);color:#fff;font-weight:600;text-align:center;text-decoration:none;margin-top:10px}
+.btn.alt{background:var(--s2)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid3 button{height:56px;border-radius:14px;background:var(--s2);font-size:22px;font-weight:600}
+.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.colors button{height:22px;border-radius:11px}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:16px}
+.apps button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px}
+.apps .ic{position:relative;width:72px;height:72px;border-radius:16px;background:var(--s2);display:grid;place-items:center;overflow:hidden;font-size:26px;font-weight:700;color:var(--ac)}
+.apps img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--s2)}
+.apps span{max-width:84px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.list button{display:block;width:100%;text-align:left;padding:14px;border-radius:12px;background:var(--s1);margin-bottom:8px}
+ol{padding-left:20px;color:var(--mut);font-size:14px}ol li{margin:6px 0}
+#status{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,15,23,.7);z-index:5;padding:24px}
+#status.open{display:flex}
+#status .card{background:#22242f;border-radius:22px;padding:24px;max-width:340px;text-align:center}
+#status h3{font-size:19px;margin:8px 0}
+#status p{color:var(--mut);font-size:14px}
+.spin{width:36px;height:36px;border:4px solid var(--s2);border-top-color:var(--ac);border-radius:50%;margin:0 auto;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="row">
+    <button class="c sm power" data-act="power" aria-label="Desligar TV"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
+    <button id="tvname" data-open="setup"><span id="dot"></span><span id="tvlabel">Escolher TV</span></button>
+    <button class="c sm" data-open="inputs" aria-label="Entradas"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg></button>
+  </div>
+
+  <div id="controls" class="dim" style="display:flex;flex-direction:column;gap:16px">
+    <div class="seg"><button id="mBtn" class="on">Botões</button><button id="mTouch">Touchpad</button></div>
+
+    <div id="pad">
+      <button class="a u" data-key="UP" data-rep aria-label="Cima"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button class="a d" data-key="DOWN" data-rep aria-label="Baixo"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="a l" data-key="LEFT" data-rep aria-label="Esquerda"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="a r" data-key="RIGHT" data-rep aria-label="Direita"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="ok" data-key="ENTER">OK</button>
+    </div>
+
+    <div id="touchwrap" style="display:none">
+      <div id="touch"><div id="touchhint">Deslize para navegar<br>Toque para OK</div></div>
+      <div class="seg"><button id="tSwipe" class="on">Deslizar</button><button id="tPointer">Ponteiro</button></div>
+    </div>
+
+    <div class="row">
+      <button class="c" data-key="BACK" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="c" data-key="HOME" aria-label="Início"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+      <button class="c" data-key="MENU" aria-label="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="c" data-key="EXIT" aria-label="Sair"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <div class="row" style="padding:0 10px">
+      <div class="rock"><button data-act="volUp" data-rep aria-label="Volume mais">+</button><span>VOL</span><button data-act="volDown" data-rep aria-label="Volume menos">−</button></div>
+      <div class="mid">
+        <button class="c sm" data-key="MUTE" aria-label="Mudo"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg></button>
+        <button class="c sm" data-key="INFO" aria-label="Informações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+      </div>
+      <div class="rock"><button data-act="chUp" data-rep aria-label="Canal mais"><svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round"><path d="M6 15l6-6 6 6"/></svg></button><span>CH</span><button data-act="chDown" data-rep aria-label="Canal menos"><svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    </div>
+
+    <div class="row" style="padding:0 6px">
+      <button class="c sm" data-act="rewind" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M11 18l-8-6 8-6zM21 18l-8-6 8-6z" fill="currentColor"/></svg></button>
+      <button class="c sm" data-act="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg></button>
+      <button class="c sm" data-act="pause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.4"/></svg></button>
+      <button class="c sm" data-act="forward" aria-label="Avançar"><svg viewBox="0 0 24 24"><path d="M13 18l8-6-8-6zM3 18l8-6-8-6z" fill="currentColor"/></svg></button>
+    </div>
+
+    <div class="bar">
+      <button data-open="keyboard"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Teclado</button>
+      <button data-open="numbers"><svg viewBox="0 0 24 24"><path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" stroke-width="4"/></svg>Números</button>
+      <button data-open="apps"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Apps</button>
+      <button data-act="screenOff"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M4 4l16 12"/></svg>Tela off</button>
+    </div>
+  </div>
+</div>
+
+<div id="status"><div class="card"><div id="stIcon"></div><h3 id="stTitle"></h3><p id="stText"></p><div id="stBtns"></div></div></div>
+
+<div class="sheet" id="setup"><div class="panel">
+  <h2>Escolher TV <button data-close>Fechar</button></h2>
+  <p>Digite o endereço IP da TV. Na TV: Configurações › Geral › Rede › Wi-Fi › Configurações avançadas.</p>
+  <input id="ip" class="field" inputmode="decimal" placeholder="Ex.: 192.168.0.25" autocomplete="off">
+  <p style="margin-top:16px"><b>Primeira vez neste celular?</b></p>
+  <ol>
+    <li>Toque em <b>Liberar acesso à TV</b> abaixo. Vai abrir uma aba com aviso de segurança.</li>
+    <li>Toque em <b>Mostrar detalhes</b> e depois em <b>visitar este site</b>. A aba pode ficar em branco, é normal.</li>
+    <li>Volte para esta aba e toque em <b>Conectar</b>, no fim desta tela.</li>
+    <li>Na TV, aceite o pedido de conexão com o controle original.</li>
+  </ol>
+  <a class="btn alt" id="certLink" target="_blank" rel="noopener">Liberar acesso à TV</a>
+  <button class="btn" id="connectBtn">Conectar</button>
+</div></div>
+
+<div class="sheet" id="keyboard"><div class="panel">
+  <h2>Teclado <button data-close>OK</button></h2>
+  <p>Abra um campo de texto na TV (como a busca do YouTube) e digite aqui.</p>
+  <input id="kb" class="field" placeholder="Digite…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+  <div class="row" style="margin-top:4px"><button class="btn alt" id="kbClear">Limpar</button><button class="btn" id="kbEnter">Enviar</button></div>
+</div></div>
+
+<div class="sheet" id="numbers"><div class="panel">
+  <h2>Números <button data-close>OK</button></h2>
+  <div class="grid3" id="numgrid"></div>
+  <div class="colors"><button data-key="RED" style="background:#e5484d"></button><button data-key="GREEN" style="background:#30a46c"></button><button data-key="YELLOW" style="background:#f5d90a"></button><button data-key="BLUE" style="background:#0090ff"></button></div>
+</div></div>
+
+<div class="sheet" id="apps"><div class="panel">
+  <h2>Apps da TV <button data-close>OK</button></h2>
+  <div class="apps" id="applist"><p>Carregando…</p></div>
+</div></div>
+
+<div class="sheet" id="inputs"><div class="panel">
+  <h2>Entradas <button data-close>OK</button></h2>
+  <div class="list" id="inputlist"><p>Carregando…</p></div>
+</div></div>
+
+<script>
+{
+const REGISTRATION = {"forcePairing": false, "manifest": {"appVersion": "1.1", "manifestVersion": 1, "permissions": ["LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CLOSE", "TEST_OPEN", "TEST_PROTECTED", "CONTROL_AUDIO", "CONTROL_DISPLAY", "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_RECORDING", "CONTROL_INPUT_MEDIA_PLAYBACK", "CONTROL_INPUT_TV", "CONTROL_POWER", "READ_APP_STATUS", "READ_CURRENT_CHANNEL", "READ_INPUT_DEVICE_LIST", "READ_NETWORK_STATE", "READ_RUNNING_APPS", "READ_TV_CHANNEL_LIST", "WRITE_NOTIFICATION_TOAST", "READ_POWER_STATE", "READ_COUNTRY_INFO", "READ_SETTINGS", "CONTROL_TV_SCREEN", "CONTROL_TV_STANBY", "CONTROL_FAVORITE_GROUP", "CONTROL_USER_INFO", "CHECK_BLUETOOTH_DEVICE", "CONTROL_BLUETOOTH", "CONTROL_TIMER_INFO", "STB_INTERNAL_CONNECTION", "CONTROL_RECORDING", "READ_RECORDING_STATE", "WRITE_RECORDING_LIST", "READ_RECORDING_LIST", "READ_RECORDING_SCHEDULE", "WRITE_RECORDING_SCHEDULE", "READ_STORAGE_DEVICE_LIST", "READ_TV_PROGRAM_INFO", "CONTROL_BOX_CHANNEL", "READ_TV_ACR_AUTH_TOKEN", "READ_TV_CONTENT_STATE", "READ_TV_CURRENT_TIME", "ADD_LAUNCHER_CHANNEL", "SET_CHANNEL_SKIP", "RELEASE_CHANNEL_SKIP", "CONTROL_CHANNEL_BLOCK", "DELETE_SELECT_CHANNEL", "CONTROL_CHANNEL_GROUP", "SCAN_TV_CHANNELS", "CONTROL_TV_POWER", "CONTROL_WOL"], "signatures": [{"signature": "eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9.hrVRgjCwXVvE2OOSpDZ58hR+59aFNwYDyjQgKk3auukd7pcegmE2CzPCa0bJ0ZsRAcKkCTJrWo5iDzNhMBWRyaMOv5zWSrthlf7G128qvIlpMT0YNY+n/FaOHE73uLrS/g7swl3/qH/BGFG2Hu4RlL48eb3lLKqTt2xKHdCs6Cd4RMfJPYnzgvI4BNrFUKsjkcu+WD4OO2A27Pq1n50cMchmcaXadJhGrOqH5YmHdOCj5NSHzJYrsW0HPlpuAx/ECMeIZYDh6RMqaFM2DXzdKX9NmmyqzJ3o/0lkk/N97gfVRLW5hA29yeAwaCViZNCP8iC9aO0q9fQojoa7NQnAtw==", "signatureVersion": 1}], "signed": {"appId": "com.lge.test", "created": "20140509", "localizedAppNames": {"": "LG Remote App", "ko-KR": "리모컨 앱", "zxx-XX": "ЛГ Rэмotэ AПП"}, "localizedVendorNames": {"": "LG Electronics"}, "permissions": ["TEST_SECURE", "CONTROL_INPUT_TEXT", "CONTROL_MOUSE_AND_KEYBOARD", "READ_INSTALLED_APPS", "READ_LGE_SDX", "READ_NOTIFICATIONS", "SEARCH", "WRITE_SETTINGS", "WRITE_NOTIFICATION_ALERT", "CONTROL_POWER", "READ_CURRENT_CHANNEL", "READ_RUNNING_APPS", "READ_UPDATE_INFO", "UPDATE_FROM_REMOTE_APP", "READ_LGE_TV_INPUT_EVENTS", "READ_TV_CURRENT_TIME"], "serial": "2f930e2d2cfe083771f68e4fe7bb07", "vendorId": "com.lge"}}, "pairingType": "PROMPT"};
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+
+let ws = null, pointer = null, connected = false, counter = 0, attempt = 0;
+const pending = new Map();
+let ip = store.get('tvIp') || '';
+let apps = [], inputs = [];
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function vibrate(){ if (navigator.vibrate) navigator.vibrate(8); }
+
+// ---------- Status ----------
+function showStatus(kind, title, text, buttons){
+  $('stIcon').innerHTML = kind === 'spin' ? '<div class="spin"></div>' : '';
+  $('stTitle').textContent = title;
+  $('stText').textContent = text || '';
+  const box = $('stBtns'); box.innerHTML = '';
+  (buttons || []).forEach(([label, fn, alt]) => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (alt ? ' alt' : '');
+    b.textContent = label; b.onclick = fn; box.appendChild(b);
+  });
+  $('status').classList.add('open');
+}
+function hideStatus(){ $('status').classList.remove('open'); }
+function setConnected(on){
+  connected = on;
+  $('dot').classList.toggle('on', on);
+  $('controls').classList.toggle('dim', !on);
+}
+
+// ---------- Conexão ----------
+function connect(){
+  if (!ip) { openSheet('setup'); return; }
+  disconnect();
+  const my = ++attempt;
+  $('tvlabel').textContent = store.get('tvName') || 'TV LG';
+  showStatus('spin', 'Conectando à TV…', ip);
+  let opened = false;
+  let sock;
+  try { sock = new WebSocket('wss://' + ip + ':3001'); }
+  catch (e) { return fail(my, false); }
+  ws = sock;
+  const timer = setTimeout(() => { if (!opened && my === attempt) { sock.close(); fail(my, false); } }, 7000);
+  sock.onopen = () => {
+    opened = true; clearTimeout(timer);
+    const payload = JSON.parse(JSON.stringify(REGISTRATION));
+    const key = store.get('clientKey:' + ip);
+    if (key) payload['client-key'] = key;
+    sock.send(JSON.stringify({ type: 'register', id: 'register_0', payload }));
+  };
+  sock.onmessage = ev => { if (my === attempt) handle(ev.data); };
+  sock.onerror = () => {};
+  sock.onclose = () => {
+    clearTimeout(timer);
+    if (my !== attempt) return;
+    if (!opened) return fail(my, false);
+    setConnected(false);
+    pointer = null;
+    pending.forEach(p => p.reject(new Error('closed'))); pending.clear();
+    showStatus('', 'A conexão caiu', 'A TV pode ter sido desligada ou o Wi-Fi mudou.', [['Tentar de novo', connect], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
+  };
+}
+
+function fail(my){
+  if (my !== attempt) return;
+  setConnected(false);
+  showStatus('', 'Não consegui falar com a TV',
+    'Confira se a TV está ligada e no mesmo Wi-Fi. Se é a primeira vez neste celular, toque em "Liberar acesso à TV", aceite o aviso e volte aqui.',
+    [['Liberar acesso à TV', () => window.open('https://' + ip + ':3001/', '_blank')], ['Tentar de novo', connect], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
+}
+
+function disconnect(){
+  attempt++;
+  if (ws) { try { ws.close(); } catch {} }
+  if (pointer) { try { pointer.close(); } catch {} }
+  ws = null; pointer = null; setConnected(false);
+}
+
+function handle(data){
+  let msg; try { msg = JSON.parse(data); } catch { return; }
+  const payload = msg.payload || {};
+  if (msg.id === 'register_0') {
+    if (msg.type === 'response' && payload.pairingType === 'PROMPT') {
+      showStatus('', 'Aceite na TV', 'Um aviso apareceu na tela da TV. Use o controle original para escolher Aceitar. Isso só acontece na primeira vez.');
+    } else if (msg.type === 'registered') {
+      if (payload['client-key']) store.set('clientKey:' + ip, payload['client-key']);
+      setConnected(true); hideStatus(); afterConnect();
+    } else if (msg.type === 'error') {
+      store.del('clientKey:' + ip);
+      showStatus('', 'A TV recusou', 'Toque em tentar de novo e aceite o pedido na tela da TV.', [['Tentar de novo', connect]]);
+    }
+    return;
+  }
+  const p = pending.get(msg.id);
+  if (p) { pending.delete(msg.id); msg.type === 'error' ? p.reject(new Error(msg.error)) : p.resolve(payload); }
+}
+
+function request(uri, payload){
+  return new Promise((resolve, reject) => {
+    if (!ws || !connected) return reject(new Error('offline'));
+    const id = 'req_' + (++counter);
+    pending.set(id, { resolve, reject });
+    const m = { type: 'request', id, uri };
+    if (payload) m.payload = payload;
+    ws.send(JSON.stringify(m));
+    setTimeout(() => { if (pending.has(id)) { pending.delete(id); reject(new Error('timeout')); } }, 8000);
+  });
+}
+const fire = (uri, payload) => request(uri, payload).catch(() => {});
+
+async function openPointer(){
+  try {
+    const r = await request('ssap://com.webos.service.networkinput/getPointerInputSocket');
+    let path = r.socketPath; if (!path) return;
+    path = path.replace(/^ws:\/\//, 'wss://').replace(':3000/', ':3001/');
+    const s = new WebSocket(path);
+    await new Promise((ok, no) => { s.onopen = ok; s.onerror = no; });
+    s.onclose = () => { if (pointer === s) pointer = null; };
+    pointer = s;
+  } catch {}
+}
+async function sendPointer(text){
+  if (!connected) return;
+  if (!pointer || pointer.readyState !== 1) await openPointer();
+  if (pointer && pointer.readyState === 1) pointer.send(text);
+}
+const button = name => sendPointer('type:button\nname:' + name + '\n\n');
+const move = (dx, dy) => sendPointer('type:move\ndx:' + dx + '\ndy:' + dy + '\ndown:0\n\n');
+const click = () => sendPointer('type:click\n\n');
+
+async function afterConnect(){
+  await openPointer();
+  try {
+    const info = await request('ssap://system/getSystemInfo');
+    if (info.modelName) { const n = 'LG ' + info.modelName; store.set('tvName', n); $('tvlabel').textContent = n; }
+  } catch {}
+  loadApps(); loadInputs();
+}
+
+// ---------- Ações ----------
+const actions = {
+  power: () => fire('ssap://system/turnOff'),
+  volUp: () => fire('ssap://audio/volumeUp'),
+  volDown: () => fire('ssap://audio/volumeDown'),
+  chUp: () => fire('ssap://tv/channelUp'),
+  chDown: () => fire('ssap://tv/channelDown'),
+  play: () => fire('ssap://media.controls/play'),
+  pause: () => fire('ssap://media.controls/pause'),
+  rewind: () => fire('ssap://media.controls/rewind'),
+  forward: () => fire('ssap://media.controls/fastForward'),
+  screenOff: () => fire('ssap://com.webos.service.tvpower/power/turnOffScreen')
+};
+
+function bindPress(el){
+  const run = () => { if (el.dataset.key) button(el.dataset.key); else if (actions[el.dataset.act]) actions[el.dataset.act](); };
+  let t1 = null, t2 = null;
+  const stop = () => { el.classList.remove('pressed'); clearTimeout(t1); clearInterval(t2); };
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); el.classList.add('pressed'); vibrate(); run();
+    if (el.hasAttribute('data-rep')) t1 = setTimeout(() => { t2 = setInterval(run, 130); }, 450);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => el.addEventListener(n, stop));
+}
+
+async function loadApps(){
+  try {
+    const r = await request('ssap://com.webos.applicationManager/listLaunchPoints');
+    apps = (r.launchPoints || []).map(a => ({ id: a.id, title: a.title || a.id, icon: a.largeIcon || a.icon || '' }));
+  } catch { apps = []; }
+  renderApps();
+}
+function renderApps(){
+  const box = $('applist');
+  if (!apps.length) { box.innerHTML = '<p>Nenhum app encontrado.</p>'; return; }
+  box.innerHTML = apps.map((a, i) => {
+    const icon = a.icon ? a.icon.replace(/^http:\/\//, 'https://').replace(':3000/', ':3001/') : '';
+    return '<button data-app="' + i + '"><div class="ic">' +
+      escapeHtml(a.title.charAt(0)) + (icon ? '<img src="' + escapeHtml(icon) + '" alt="" onerror="this.remove()">' : '') +
+      '</div><span>' + escapeHtml(a.title) + '</span></button>';
+  }).join('');
+}
+$('applist').addEventListener('click', e => {
+  const b = e.target.closest('[data-app]'); if (!b) return;
+  vibrate(); fire('ssap://system.launcher/launch', { id: apps[+b.dataset.app].id }); closeSheets();
+});
+
+async function loadInputs(){
+  try {
+    const r = await request('ssap://tv/getExternalInputList');
+    inputs = (r.devices || []).map(d => ({ id: d.id, label: d.label || d.id }));
+  } catch { inputs = []; }
+  $('inputlist').innerHTML = inputs.length
+    ? inputs.map((d, i) => '<button data-input="' + i + '">' + escapeHtml(d.label) + '</button>').join('')
+    : '<p>Nenhuma entrada encontrada.</p>';
+}
+$('inputlist').addEventListener('click', e => {
+  const b = e.target.closest('[data-input]'); if (!b) return;
+  vibrate(); fire('ssap://tv/switchInput', { inputId: inputs[+b.dataset.input].id }); closeSheets();
+});
+
+// ---------- Folhas ----------
+function openSheet(id){
+  closeSheets();
+  $(id).classList.add('open');
+  if (id === 'setup') { $('ip').value = ip; updateCertLink(); }
+  if (id === 'keyboard') { $('kb').value = ''; kbOld = ''; setTimeout(() => $('kb').focus(), 50); }
+  if (id === 'apps' && connected && !apps.length) loadApps();
+  if (id === 'inputs' && connected) loadInputs();
+}
+function closeSheets(){ document.querySelectorAll('.sheet.open').forEach(s => s.classList.remove('open')); }
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) { openSheet(o.dataset.open); return; }
+  if (e.target.closest('[data-close]') || e.target.classList.contains('sheet')) closeSheets();
+});
+
+const validIp = s => /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(s) && s.split('.').every(n => +n <= 255);
+function updateCertLink(){
+  const v = $('ip').value.trim();
+  $('certLink').href = validIp(v) ? 'https://' + v + ':3001/' : '#';
+}
+$('ip').addEventListener('input', updateCertLink);
+$('connectBtn').addEventListener('click', () => {
+  const v = $('ip').value.trim();
+  if (!validIp(v)) { $('ip').focus(); return; }
+  if (v !== ip) store.del('tvName');
+  ip = v; store.set('tvIp', ip); closeSheets(); connect();
+});
+
+// Teclado: manda só a diferença para a TV
+let kbOld = '';
+$('kb').addEventListener('input', () => {
+  const now = $('kb').value; let i = 0;
+  while (i < kbOld.length && i < now.length && kbOld[i] === now[i]) i++;
+  const del = kbOld.length - i, add = now.slice(i);
+  if (del > 0) fire('ssap://com.webos.service.ime/deleteCharacters', { count: del });
+  if (add) fire('ssap://com.webos.service.ime/insertText', { text: add, replace: 0 });
+  kbOld = now;
+});
+$('kb').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fire('ssap://com.webos.service.ime/sendEnterKey'); } });
+$('kbEnter').addEventListener('click', () => fire('ssap://com.webos.service.ime/sendEnterKey'));
+$('kbClear').addEventListener('click', () => { $('kb').value = ''; $('kb').dispatchEvent(new Event('input')); });
+
+// Números
+$('numgrid').innerHTML = ['1','2','3','4','5','6','7','8','9','DASH','0','ENTER']
+  .map(k => '<button data-key="' + k + '">' + (k === 'DASH' ? '–' : k === 'ENTER' ? '✓' : k) + '</button>').join('');
+
+document.querySelectorAll('[data-key],[data-act]').forEach(bindPress);
+
+// Modos
+function setMode(touch){
+  $('mBtn').classList.toggle('on', !touch); $('mTouch').classList.toggle('on', touch);
+  $('pad').style.display = touch ? 'none' : ''; $('touchwrap').style.display = touch ? 'flex' : 'none';
+}
+$('mBtn').onclick = () => setMode(false);
+$('mTouch').onclick = () => setMode(true);
+let pointerMode = false;
+function setPointer(on){
+  pointerMode = on;
+  $('tSwipe').classList.toggle('on', !on); $('tPointer').classList.toggle('on', on);
+  $('touchhint').innerHTML = on ? 'Arraste para mover o cursor<br>Toque para clicar' : 'Deslize para navegar<br>Toque para OK';
+}
+$('tSwipe').onclick = () => setPointer(false);
+$('tPointer').onclick = () => setPointer(true);
+
+// Touchpad
+const touch = $('touch');
+let start = null, last = null, anchor = null, moved = false;
+const STEP = 45;
+touch.addEventListener('pointerdown', e => {
+  touch.setPointerCapture(e.pointerId);
+  start = last = anchor = { x: e.clientX, y: e.clientY }; moved = false;
+});
+touch.addEventListener('pointermove', e => {
+  if (!start) return;
+  const x = e.clientX, y = e.clientY;
+  if (Math.abs(x - start.x) > 8 || Math.abs(y - start.y) > 8) moved = true;
+  if (pointerMode) {
+    const dx = Math.round((x - last.x) * 1.6), dy = Math.round((y - last.y) * 1.6);
+    if (dx || dy) { move(dx, dy); last = { x, y }; }
+  } else {
+    const dx = x - anchor.x, dy = y - anchor.y;
+    if (Math.abs(dx) >= STEP && Math.abs(dx) >= Math.abs(dy)) {
+      button(dx > 0 ? 'RIGHT' : 'LEFT'); anchor = { x: anchor.x + (dx > 0 ? STEP : -STEP), y: anchor.y }; vibrate();
+    } else if (Math.abs(dy) >= STEP) {
+      button(dy > 0 ? 'DOWN' : 'UP'); anchor = { x: anchor.x, y: anchor.y + (dy > 0 ? STEP : -STEP) }; vibrate();
+    }
+  }
+});
+const endTouch = () => {
+  if (start && !moved) { vibrate(); pointerMode ? click() : button('ENTER'); }
+  start = null;
+};
+touch.addEventListener('pointerup', endTouch);
+touch.addEventListener('pointercancel', () => { start = null; });
+
+// Reconecta ao voltar para a página
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && ip && (!ws || ws.readyState > 1)) connect();
+});
+
+if (ip) connect(); else openSheet('setup');
+}
+</script>
+</body>
+</html>
