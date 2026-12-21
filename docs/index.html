@@ -284,18 +284,26 @@ function setConnected(on){
 }
 
 // ---------- Conexão ----------
-function connect(){
+// silent: reconecta sem mostrar aviso (ao voltar para a página). tries: tentativas já feitas.
+function connect(silent, tries){
+  if (silent !== true) { silent = false; tries = 0; }
+  tries = tries || 0;
   if (!ip) { openSheet('setup'); return; }
   disconnect();
   const my = ++attempt;
   $('tvlabel').textContent = store.get('tvName') || 'TV LG';
-  showStatus('spin', 'Conectando à TV…', ip);
+  if (!silent) showStatus('spin', 'Conectando à TV…', ip);
+  const retryOr = show => {
+    if (document.hidden) return;
+    if (tries < 2) setTimeout(() => { if (my === attempt) connect(true, tries + 1); }, 700);
+    else show();
+  };
   let opened = false;
   let sock;
   try { sock = new NullOriginSocket('wss://' + ip + ':3001'); }
-  catch (e) { return fail(my, false); }
+  catch (e) { return retryOr(() => fail(my)); }
   ws = sock;
-  const timer = setTimeout(() => { if (!opened && my === attempt) { sock.close(); fail(my, false); } }, 7000);
+  const timer = setTimeout(() => { if (!opened && my === attempt) { sock.close(); retryOr(() => fail(my)); } }, 7000);
   diag = [];
   sock.onopen = () => {
     opened = true; clearTimeout(timer); diag.push('aberta');
@@ -311,11 +319,11 @@ function connect(){
     diag.push('fechou ' + ev.code + (ev.reason ? ' ' + ev.reason : ''));
     clearTimeout(timer);
     if (my !== attempt) return;
-    if (!opened) return fail(my, false);
+    if (!opened) return retryOr(() => fail(my));
     setConnected(false);
     pointer = null;
     pending.forEach(p => p.reject(new Error('closed'))); pending.clear();
-    showStatus('', 'A conexão caiu', 'A TV pode ter sido desligada ou o Wi-Fi mudou. Detalhes: ' + diag.slice(-6).join(' | '), [['Tentar de novo', connect], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
+    retryOr(() => showStatus('', 'A conexão caiu', 'A TV pode ter sido desligada ou o Wi-Fi mudou. Detalhes: ' + diag.slice(-6).join(' | '), [['Tentar de novo', () => connect()], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]));
   };
 }
 
@@ -324,7 +332,7 @@ function fail(my){
   setConnected(false);
   showStatus('', 'Não consegui falar com a TV',
     'Confira se a TV está ligada e no mesmo Wi-Fi. Se é a primeira vez neste celular, toque em "Liberar acesso à TV", aceite o aviso e volte aqui.',
-    [['Liberar acesso à TV', () => window.open('https://' + ip + ':3001/', '_blank')], ['Tentar de novo', connect], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
+    [['Liberar acesso à TV', () => window.open('https://' + ip + ':3001/', '_blank')], ['Tentar de novo', () => connect()], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
 }
 
 function disconnect(){
@@ -556,9 +564,13 @@ touch.addEventListener('pointerup', endTouch);
 touch.addEventListener('pointercancel', () => { start = null; });
 
 // Reconecta ao voltar para a página
+// O iPhone corta a conexão quando a página sai da tela. Ao voltar, reconecta sem aviso.
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && ip && (!ws || ws.readyState > 1)) connect();
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (ip && (!ws || ws.readyState > 1 || !connected || Date.now() - hiddenAt > 2000)) { hideStatus(); connect(true); }
 });
+addEventListener('pageshow', e => { if (e.persisted && ip) { hideStatus(); connect(true); } });
 
 if (ip) connect(); else openSheet('setup');
 }
