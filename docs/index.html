@@ -178,6 +178,52 @@ ol{padding-left:20px;color:var(--mut);font-size:14px}ol li{margin:6px 0}
 
 <script>
 {
+
+// A TV LG recusa conexões que vêm de uma página da web (cabeçalho Origin).
+// Uma janela invisível com endereço data: tem origem "null", que a TV aceita.
+// Ela abre o WebSocket e repassa as mensagens para esta página.
+class NullOriginSocket {
+  constructor(url){
+    this.readyState = 0;
+    this.onopen = this.onmessage = this.onclose = this.onerror = null;
+    const inner = '<scr' + 'ipt>(' + function(u){
+      const post = m => parent.postMessage(JSON.stringify(m), '*');
+      let c;
+      try { c = new WebSocket(u); } catch (e) { post({ t: 'close', code: 0, reason: String(e) }); return; }
+      c.onopen = () => post({ t: 'open' });
+      c.onmessage = e => post({ t: 'message', d: e.data });
+      c.onerror = () => post({ t: 'error' });
+      c.onclose = e => post({ t: 'close', code: e.code, reason: e.reason });
+      addEventListener('message', e => {
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m.t === 'send' && c.readyState === 1) c.send(m.d);
+        if (m.t === 'close') c.close();
+      });
+    }.toString() + ')(' + JSON.stringify(url) + ')</scr' + 'ipt>';
+    this.frame = document.createElement('iframe');
+    this.frame.style.display = 'none';
+    this.frame.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(inner);
+    this.listener = e => {
+      if (e.source !== this.frame.contentWindow) return;
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t === 'open') { this.readyState = 1; this.onopen && this.onopen(); }
+      else if (m.t === 'message') { this.onmessage && this.onmessage({ data: m.d }); }
+      else if (m.t === 'error') { this.onerror && this.onerror(); }
+      else if (m.t === 'close') { this.readyState = 3; this.cleanup(); this.onclose && this.onclose({ code: m.code, reason: m.reason }); }
+    };
+    addEventListener('message', this.listener);
+    document.body.appendChild(this.frame);
+  }
+  send(d){ if (this.readyState === 1) this.frame.contentWindow.postMessage(JSON.stringify({ t: 'send', d }), '*'); }
+  close(){
+    if (this.readyState > 1) return;
+    try { this.frame.contentWindow.postMessage(JSON.stringify({ t: 'close' }), '*'); } catch {}
+    this.readyState = 3;
+    setTimeout(() => this.cleanup(), 300);
+  }
+  cleanup(){ removeEventListener('message', this.listener); if (this.frame.parentNode) this.frame.remove(); }
+}
+
 const REGISTRATION = {"forcePairing": false, "manifest": {"appVersion": "1.1", "manifestVersion": 1, "permissions": ["LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CLOSE", "TEST_OPEN", "TEST_PROTECTED", "CONTROL_AUDIO", "CONTROL_DISPLAY", "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_RECORDING", "CONTROL_INPUT_MEDIA_PLAYBACK", "CONTROL_INPUT_TV", "CONTROL_POWER", "READ_APP_STATUS", "READ_CURRENT_CHANNEL", "READ_INPUT_DEVICE_LIST", "READ_NETWORK_STATE", "READ_RUNNING_APPS", "READ_TV_CHANNEL_LIST", "WRITE_NOTIFICATION_TOAST", "READ_POWER_STATE", "READ_COUNTRY_INFO", "READ_SETTINGS", "CONTROL_TV_SCREEN", "CONTROL_TV_STANBY", "CONTROL_FAVORITE_GROUP", "CONTROL_USER_INFO", "CHECK_BLUETOOTH_DEVICE", "CONTROL_BLUETOOTH", "CONTROL_TIMER_INFO", "STB_INTERNAL_CONNECTION", "CONTROL_RECORDING", "READ_RECORDING_STATE", "WRITE_RECORDING_LIST", "READ_RECORDING_LIST", "READ_RECORDING_SCHEDULE", "WRITE_RECORDING_SCHEDULE", "READ_STORAGE_DEVICE_LIST", "READ_TV_PROGRAM_INFO", "CONTROL_BOX_CHANNEL", "READ_TV_ACR_AUTH_TOKEN", "READ_TV_CONTENT_STATE", "READ_TV_CURRENT_TIME", "ADD_LAUNCHER_CHANNEL", "SET_CHANNEL_SKIP", "RELEASE_CHANNEL_SKIP", "CONTROL_CHANNEL_BLOCK", "DELETE_SELECT_CHANNEL", "CONTROL_CHANNEL_GROUP", "SCAN_TV_CHANNELS", "CONTROL_TV_POWER", "CONTROL_WOL"], "signatures": [{"signature": "eyJhbGdvcml0aG0iOiJSU0EtU0hBMjU2Iiwia2V5SWQiOiJ0ZXN0LXNpZ25pbmctY2VydCIsInNpZ25hdHVyZVZlcnNpb24iOjF9.hrVRgjCwXVvE2OOSpDZ58hR+59aFNwYDyjQgKk3auukd7pcegmE2CzPCa0bJ0ZsRAcKkCTJrWo5iDzNhMBWRyaMOv5zWSrthlf7G128qvIlpMT0YNY+n/FaOHE73uLrS/g7swl3/qH/BGFG2Hu4RlL48eb3lLKqTt2xKHdCs6Cd4RMfJPYnzgvI4BNrFUKsjkcu+WD4OO2A27Pq1n50cMchmcaXadJhGrOqH5YmHdOCj5NSHzJYrsW0HPlpuAx/ECMeIZYDh6RMqaFM2DXzdKX9NmmyqzJ3o/0lkk/N97gfVRLW5hA29yeAwaCViZNCP8iC9aO0q9fQojoa7NQnAtw==", "signatureVersion": 1}], "signed": {"appId": "com.lge.test", "created": "20140509", "localizedAppNames": {"": "LG Remote App", "ko-KR": "리모컨 앱", "zxx-XX": "ЛГ Rэмotэ AПП"}, "localizedVendorNames": {"": "LG Electronics"}, "permissions": ["TEST_SECURE", "CONTROL_INPUT_TEXT", "CONTROL_MOUSE_AND_KEYBOARD", "READ_INSTALLED_APPS", "READ_LGE_SDX", "READ_NOTIFICATIONS", "SEARCH", "WRITE_SETTINGS", "WRITE_NOTIFICATION_ALERT", "CONTROL_POWER", "READ_CURRENT_CHANNEL", "READ_RUNNING_APPS", "READ_UPDATE_INFO", "UPDATE_FROM_REMOTE_APP", "READ_LGE_TV_INPUT_EVENTS", "READ_TV_CURRENT_TIME"], "serial": "2f930e2d2cfe083771f68e4fe7bb07", "vendorId": "com.lge"}}, "pairingType": "PROMPT"};
 const $ = id => document.getElementById(id);
 const store = {
@@ -231,7 +277,7 @@ function connect(){
   showStatus('spin', 'Conectando à TV…', ip);
   let opened = false;
   let sock;
-  try { sock = new WebSocket('wss://' + ip + ':3001'); }
+  try { sock = new NullOriginSocket('wss://' + ip + ':3001'); }
   catch (e) { return fail(my, false); }
   ws = sock;
   const timer = setTimeout(() => { if (!opened && my === attempt) { sock.close(); fail(my, false); } }, 7000);
@@ -313,8 +359,8 @@ async function openPointer(){
     const r = await request('ssap://com.webos.service.networkinput/getPointerInputSocket');
     let path = r.socketPath; if (!path) return;
     path = path.replace(/^ws:\/\//, 'wss://').replace(':3000/', ':3001/');
-    const s = new WebSocket(path);
-    await new Promise((ok, no) => { s.onopen = ok; s.onerror = no; });
+    const s = new NullOriginSocket(path);
+    await new Promise((ok, no) => { s.onopen = ok; s.onerror = no; s.onclose = no; setTimeout(no, 6000); });
     s.onclose = () => { if (pointer === s) pointer = null; };
     pointer = s;
   } catch {}
