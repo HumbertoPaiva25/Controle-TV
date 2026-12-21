@@ -141,7 +141,7 @@ ol{padding-left:20px;color:var(--mut);font-size:14px}ol li{margin:6px 0}
 <div class="sheet" id="setup"><div class="panel">
   <h2>Escolher TV <button data-close>Fechar</button></h2>
   <p>Digite o endereço IP da TV. Na TV: Configurações › Geral › Rede › Wi-Fi › Configurações avançadas.</p>
-  <input id="ip" class="field" inputmode="decimal" placeholder="Ex.: 192.168.0.25" autocomplete="off">
+  <input id="ip" class="field" inputmode="url" placeholder="Ex.: 192.168.0.25" autocomplete="off">
   <p style="margin-top:16px"><b>Primeira vez neste celular?</b></p>
   <ol>
     <li>Toque em <b>Liberar acesso à TV</b> abaixo. Vai abrir uma aba com aviso de segurança.</li>
@@ -488,7 +488,12 @@ function updateCertLink(){
   const v = $('ip').value.trim();
   $('certLink').href = validIp(v) ? 'https://' + v + ':3001/' : '#';
 }
-$('ip').addEventListener('input', updateCertLink);
+$('ip').addEventListener('input', () => {
+  // Teclado em português usa vírgula; troca por ponto.
+  const el = $('ip'), v = el.value.replace(/[,\s]/g, '.').replace(/[^0-9.]/g, '');
+  if (v !== el.value) el.value = v;
+  updateCertLink();
+});
 $('connectBtn').addEventListener('click', () => {
   const v = $('ip').value.trim();
   if (!validIp(v)) { $('ip').focus(); return; }
