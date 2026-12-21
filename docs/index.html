@@ -83,7 +83,7 @@ ol{padding-left:20px;color:var(--mut);font-size:14px}ol li{margin:6px 0}
 <body>
 <div id="app">
   <div class="row">
-    <button class="c sm power" data-act="power" aria-label="Desligar TV"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
+    <button class="c sm power" data-act="power" aria-label="Ligar ou desligar a TV"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
     <button id="tvname" data-open="setup"><span id="dot"></span><span id="tvlabel">Escolher TV</span></button>
     <button class="c sm" data-open="inputs" aria-label="Entradas"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg></button>
   </div>
@@ -295,7 +295,9 @@ function connect(silent, tries){
   if (!silent) showStatus('spin', 'Conectando à TV…', ip);
   const retryOr = show => {
     if (document.hidden) return;
-    if (tries < 2) setTimeout(() => { if (my === attempt) connect(true, tries + 1); }, 700);
+    const waking = Date.now() < wakeUntil;
+    if (waking) showStatus('spin', 'Ligando a TV…', 'Espere alguns segundos enquanto a TV liga.', [['Cancelar', () => { wakeUntil = 0; attempt++; hideStatus(); }, true]]);
+    if (tries < 2 || waking) setTimeout(() => { if (my === attempt) connect(true, tries + 1); }, waking ? 2000 : 700);
     else show();
   };
   let opened = false;
@@ -323,8 +325,17 @@ function connect(silent, tries){
     setConnected(false);
     pointer = null;
     pending.forEach(p => p.reject(new Error('closed'))); pending.clear();
-    retryOr(() => showStatus('', 'A conexão caiu', 'A TV pode ter sido desligada ou o Wi-Fi mudou. Detalhes: ' + diag.slice(-6).join(' | '), [['Tentar de novo', () => connect()], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]));
+    retryOr(() => showStatus('', 'A conexão caiu', 'A TV pode ter sido desligada ou o Wi-Fi mudou. Detalhes: ' + diag.slice(-6).join(' | '), [['Ligar a TV', powerOn], ['Tentar de novo', () => connect()], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]));
   };
+}
+
+// Ligar a TV: a página não consegue mandar o sinal de "acordar".
+// Ela abre o atalho "Ligar TV" do app Atalhos, que usa o app Casa (HomeKit).
+let wakeUntil = 0;
+function powerOn(){
+  wakeUntil = Date.now() + 45000;
+  hideStatus();
+  location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Ligar TV');
 }
 
 function fail(my){
@@ -332,7 +343,7 @@ function fail(my){
   setConnected(false);
   showStatus('', 'Não consegui falar com a TV',
     'Confira se a TV está ligada e no mesmo Wi-Fi. Se é a primeira vez neste celular, toque em "Liberar acesso à TV", aceite o aviso e volte aqui.',
-    [['Liberar acesso à TV', () => window.open('https://' + ip + ':3001/', '_blank')], ['Tentar de novo', () => connect()], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
+    [['Ligar a TV', powerOn], ['Tentar de novo', () => connect()], ['Liberar acesso à TV', () => window.open('https://' + ip + ':3001/', '_blank'), true], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
 }
 
 function disconnect(){
@@ -350,7 +361,7 @@ function handle(data){
       showStatus('', 'Aceite na TV', 'Um aviso apareceu na tela da TV. Use o controle original para escolher Aceitar. Isso só acontece na primeira vez.');
     } else if (msg.type === 'registered') {
       if (payload['client-key']) store.set('clientKey:' + ip, payload['client-key']);
-      setConnected(true); hideStatus(); afterConnect();
+      wakeUntil = 0; setConnected(true); hideStatus(); afterConnect();
     } else if (msg.type === 'error' && /blacklisted certificate/i.test(msg.error || '') && store.get('unsigned') !== '1') {
       store.set('unsigned', '1');
       if (ws) sendRegister(ws, true);
@@ -409,7 +420,7 @@ async function afterConnect(){
 
 // ---------- Ações ----------
 const actions = {
-  power: () => fire('ssap://system/turnOff'),
+  power: () => connected ? fire('ssap://system/turnOff') : powerOn(),
   volUp: () => fire('ssap://audio/volumeUp'),
   volDown: () => fire('ssap://audio/volumeDown'),
   chUp: () => fire('ssap://tv/channelUp'),
