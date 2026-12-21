@@ -74,7 +74,7 @@ ol{padding-left:20px;color:var(--mut);font-size:14px}ol li{margin:6px 0}
 #status.open{display:flex}
 #status .card{background:#22242f;border-radius:22px;padding:24px;max-width:340px;text-align:center}
 #status h3{font-size:19px;margin:8px 0}
-#status p{color:var(--mut);font-size:14px}
+#status p{color:var(--mut);font-size:14px;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
 .spin{width:36px;height:36px;border:4px solid var(--s2);border-top-color:var(--ac);border-radius:50%;margin:0 auto;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
@@ -186,6 +186,7 @@ const store = {
   del(k){ try { localStorage.removeItem(k); } catch {} }
 };
 
+let diag = [];
 let ws = null, pointer = null, connected = false, counter = 0, attempt = 0;
 const pending = new Map();
 let ip = store.get('tvIp') || '';
@@ -234,23 +235,29 @@ function connect(){
   catch (e) { return fail(my, false); }
   ws = sock;
   const timer = setTimeout(() => { if (!opened && my === attempt) { sock.close(); fail(my, false); } }, 7000);
+  diag = [];
   sock.onopen = () => {
-    opened = true; clearTimeout(timer);
+    opened = true; clearTimeout(timer); diag.push('aberta');
     const payload = JSON.parse(JSON.stringify(REGISTRATION));
     const key = store.get('clientKey:' + ip);
     if (key) payload['client-key'] = key;
     sock.send(JSON.stringify({ type: 'register', id: 'register_0', payload }));
   };
-  sock.onmessage = ev => { if (my === attempt) handle(ev.data); };
+  sock.onmessage = ev => {
+    if (my !== attempt) return;
+    try { const m = JSON.parse(ev.data); diag.push((m.type || '?') + (m.id ? ' ' + m.id : '') + (m.error ? ': ' + m.error : '') + (m.payload && m.payload.pairingType ? ' ' + m.payload.pairingType : '')); } catch { diag.push('msg?'); }
+    handle(ev.data);
+  };
   sock.onerror = () => {};
-  sock.onclose = () => {
+  sock.onclose = ev => {
+    diag.push('fechou ' + ev.code + (ev.reason ? ' ' + ev.reason : ''));
     clearTimeout(timer);
     if (my !== attempt) return;
     if (!opened) return fail(my, false);
     setConnected(false);
     pointer = null;
     pending.forEach(p => p.reject(new Error('closed'))); pending.clear();
-    showStatus('', 'A conexão caiu', 'A TV pode ter sido desligada ou o Wi-Fi mudou.', [['Tentar de novo', connect], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
+    showStatus('', 'A conexão caiu', 'A TV pode ter sido desligada ou o Wi-Fi mudou. Detalhes: ' + diag.slice(-6).join(' | '), [['Tentar de novo', connect], ['Trocar de TV', () => { hideStatus(); openSheet('setup'); }, true]]);
   };
 }
 
