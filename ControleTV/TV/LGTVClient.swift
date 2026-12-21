@@ -183,6 +183,13 @@ final class LGTVClient: ObservableObject {
                     defaults.set(key, forKey: "lg.clientKey.\(host)")
                 }
                 didRegister()
+            case "error" where (obj["error"] as? String ?? "").contains("blacklisted certificate") && !useUnsigned:
+                // Firmwares novos (webOS 25/26) bloqueiam o manifesto assinado. Tenta sem a parte "signed".
+                useUnsigned = true
+                defaults.set(true, forKey: "lg.unsigned")
+                if let socket, let host = current?.host {
+                    socket.send(.string(registerMessage(clientKey: clientKey(for: host)))) { _ in }
+                }
             case "error":
                 if let host = current?.host { defaults.removeObject(forKey: "lg.clientKey.\(host)") }
                 state = .failed("A TV recusou o pareamento. Toque em tentar de novo e aceite o pedido na tela da TV.")
@@ -390,8 +397,18 @@ final class LGTVClient: ObservableObject {
 
     // MARK: - Registro
 
+    private lazy var useUnsigned = defaults.bool(forKey: "lg.unsigned")
+
     private func registerMessage(clientKey: String?) -> String {
         var payload = Self.registrationPayload
+        if useUnsigned, var manifest = payload["manifest"] as? [String: Any] {
+            manifest.removeValue(forKey: "signed")
+            manifest["appVersion"] = "1.0"
+            var permissions = manifest["permissions"] as? [String] ?? []
+            permissions += ["CONTROL_INPUT_TEXT", "CONTROL_MOUSE_AND_KEYBOARD"]
+            manifest["permissions"] = permissions
+            payload["manifest"] = manifest
+        }
         if let clientKey { payload["client-key"] = clientKey }
         let obj: [String: Any] = ["type": "register", "id": "register_0", "payload": payload]
         let data = (try? JSONSerialization.data(withJSONObject: obj)) ?? Data()
