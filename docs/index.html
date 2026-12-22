@@ -77,6 +77,8 @@ ol{padding-left:20px;color:var(--mut);font-size:14px}ol li{margin:6px 0}
 #status p{color:var(--mut);font-size:14px;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
 .spin{width:36px;height:36px;border:4px solid var(--s2);border-top-color:var(--ac);border-radius:50%;margin:0 auto;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:var(--s2);border-radius:99px;padding:12px 20px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+#toast.open{opacity:1}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
@@ -137,6 +139,8 @@ ol{padding-left:20px;color:var(--mut);font-size:14px}ol li{margin:6px 0}
 </div>
 
 <div id="status"><div class="card"><div id="stIcon"></div><h3 id="stTitle"></h3><p id="stText"></p><div id="stBtns"></div></div></div>
+
+<div id="toast" role="status"></div>
 
 <div class="sheet" id="setup"><div class="panel">
   <h2>Escolher TV <button data-close>Fechar</button></h2>
@@ -411,6 +415,7 @@ const click = () => sendPointer('type:click\n\n');
 
 async function afterConnect(){
   await openPointer();
+  runQuick();
   try {
     const info = await request('ssap://system/getSystemInfo');
     if (info.modelName) { const n = 'LG ' + info.modelName; store.set('tvName', n); $('tvlabel').textContent = n; }
@@ -431,6 +436,43 @@ const actions = {
   forward: () => fire('ssap://media.controls/fastForward'),
   screenOff: () => fire('ssap://com.webos.service.tvpower/power/turnOffScreen')
 };
+
+// Comando que vem no link (?do=), usado pelo widget. Roda uma vez, logo depois de conectar.
+const times = async (n, uri) => { for (let i = 0; i < n; i++) await request(uri); };
+const launch = id => request('ssap://system.launcher/launch', { id });
+const QUICK = {
+  off: ['Desligando a TV', () => request('ssap://system/turnOff')],
+  mute: ['Mudo', () => button('MUTE')],
+  volUp5: ['Volume +5', () => times(5, 'ssap://audio/volumeUp')],
+  volDown5: ['Volume −5', () => times(5, 'ssap://audio/volumeDown')],
+  play: ['Play', () => request('ssap://media.controls/play')],
+  pause: ['Pausa', () => request('ssap://media.controls/pause')],
+  chUp: ['Próximo canal', () => request('ssap://tv/channelUp')],
+  chDown: ['Canal anterior', () => request('ssap://tv/channelDown')],
+  screenOff: ['Tela desligada', () => request('ssap://com.webos.service.tvpower/power/turnOffScreen')],
+  home: ['Início', () => button('HOME')],
+  inputs: ['', () => openSheet('inputs')],
+  keyboard: ['', () => openSheet('keyboard')],
+  youtube: ['Abrindo YouTube', () => launch('youtube.leanback.v4')],
+  netflix: ['Abrindo Netflix', () => launch('netflix')],
+  prime: ['Abrindo Prime Video', () => launch('amazon')],
+  disney: ['Abrindo Disney+', () => launch('com.disney.disneyplus-prod')]
+};
+let quick = new URLSearchParams(location.search).get('do');
+if (quick) {
+  // Tira o comando do endereço, para não repetir ao recarregar a página.
+  const u = new URL(location.href); u.searchParams.delete('do'); history.replaceState(null, '', u);
+}
+function toast(text){
+  const t = $('toast'); t.textContent = text; t.classList.add('open');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('open'), 2000);
+}
+async function runQuick(){
+  const item = Object.hasOwn(QUICK, quick || '') ? QUICK[quick] : null;
+  quick = null;
+  if (!item) return;
+  try { await item[1](); if (item[0]) toast(item[0]); } catch { toast('A TV não aceitou esse comando'); }
+}
 
 function bindPress(el){
   const run = () => { if (el.dataset.key) button(el.dataset.key); else if (actions[el.dataset.act]) actions[el.dataset.act](); };
@@ -588,7 +630,8 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('pageshow', e => { if (e.persisted && ip) { hideStatus(); connect(true); } });
 
-if (ip) connect(); else openSheet('setup');
+if (ip && quick === 'on') { quick = null; addEventListener('load', () => setTimeout(powerOn, 100)); }
+else if (ip) connect(); else openSheet('setup');
 }
 </script>
 </body>
